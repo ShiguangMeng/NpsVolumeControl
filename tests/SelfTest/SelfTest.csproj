@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    独立验证工程：**不属于插件运行时**，只用来在本机实测探针的真实取值、
+    以及生成随附的「更新日志.png」。
+    插件工程已用 <Compile Remove="tests\**" /> 把它排除在编译之外，两者互不影响。
+
+    这里用「链接源码」而不是「引用插件 dll」：探针类都是 internal，链接源码才能直接调用，
+    同时保证验证的永远是当前工作区的代码，而不是某个旧 dll。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>NpsVolumeControl.SelfTest</RootNamespace>
+    <AssemblyName>NpsVolumeControl.SelfTest</AssemblyName>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 链接插件源码（含探针，便于直接调用 internal 类型） -->
+    <Compile Include="..\..\src\**\*.cs" LinkBase="PluginSrc" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 宿主工程：只为拿到 INotchPlugin / IPluginHost 等接口定义与 FontConfig -->
+    <ProjectReference Include="..\..\..\NotchPeninsula\NotchPeninsula.csproj" />
+    <!-- 验证工程是独立 Exe，需要 SkiaSharp 的运行时资源（插件本身不需要） -->
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="2.88.8" />
+    <!-- 参照实现：用 NAudio 自己的会话枚举对照本插件的裸指针实现 -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+</Project>

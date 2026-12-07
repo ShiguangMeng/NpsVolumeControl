@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 必须与主程序 NotchPeninsula.csproj 完全一致，否则插件无法被加载 -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <!-- 图标位图用 Buffer.MemoryCopy 从 DIB 直拷进 SKBitmap -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- 插件是类库，产物为 dll -->
+    <OutputType>Library</OutputType>
+    <AssemblyName>NpsVolumeControl</AssemblyName>
+    <RootNamespace>NpsVolumeControl</RootNamespace>
+
+    <!-- ★ 版本号唯一真源：改这里一处即可。
+         它会编译进 AssemblyInformationalVersion，插件运行时（INotchPlugin.Version、
+         日志）读的都是同一个值。
+
+         ⚠️ 版本号与发布流程：
+           · **beta 阶段**（本地开发、未发布）版本号固定不动，**与市场当前已发布版本保持一致**，
+             避免插件自身的更新检查出现「本地比市场还新」的假象；
+           · 用户说「打包正式版」时，才取该插件在市场里的版本号并**递增**，用该值编译。
+         历史：1.0.0（beta 基线：主音量上岛 + 岛上滚轮调音量 + 音量合成器）
+               1.1.0（合成器进详情页 + 滚轮逐进度条 + 忽略名单 + 删配置窗口与内嵌文档）
+               1.1.1（滚轮接管范围收紧到本插件 UI —— 收起态不再影响岛上其它区域）
+               1.1.3（滚轮钩子自愈：钩子/落地/看门狗三线程拆分、定期重装、矩形逻辑坐标 + 心跳续期）
+               1.1.4（收起态展开触发区 = 展开后组件实际矩形，消除「点在图标右侧点空、右键落到宿主设置」）
+               1.1.5 / 1.1.6（改用 AutoWidth 盒子协议 + 逐元素取色）
+               1.1.7（触发区改锚点固定区间，修掉逐帧自激频闪；静音写入移出宿主消息线程） -->
+    <Version>1.1.8</Version>
+
+    <!-- ★ 作者元数据：与入口类的 Author 属性填同一个值，宿主走哪条回退路径都显示「拾光梦」 -->
+    <Authors>拾光梦</Authors>
+    <Company>拾光梦</Company>
+
+    <!-- 插件运行时不需要 pdb，便于单文件分发 -->
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 引用主程序，只为拿到 INotchPlugin / IPluginHost / IWidget / IDetailPage 等接口定义。
+         Private="false"：不要把宿主 dll 复制进插件包 —— 运行时加载器让这些类型统一走主程序那一份。 -->
+    <ProjectReference Include="..\NotchPeninsula\NotchPeninsula.csproj" Private="false" />
+
+    <!-- 绘制接口需要 SkiaSharp 类型；ExcludeAssets="runtime" 保证不把 SkiaSharp.dll 打进插件包（宿主已自带同版本） -->
+    <PackageReference Include="SkiaSharp" Version="2.88.8" PrivateAssets="all" ExcludeAssets="runtime" />
+
+    <!-- tests 是独立的验证工程（不属于插件运行时），不参与插件编译 -->
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+    <Content Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+  </ItemGroup>
+
+  <!--
+    打包目标：把编译产物复制成一个「目录型插件」分发包 dist/NpsVolumeControl/，
+    只含入口 dll + plugin.json，可直接整体拷进主程序的 plugins 目录。
+  -->
+  <Target Name="PackPlugin" AfterTargets="Build">
+    <PropertyGroup>
+      <PluginDistDir>$(MSBuildThisFileDirectory)dist\NpsVolumeControl\</PluginDistDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(PluginDistDir)" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(PluginDistDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)plugin.json" DestinationFolder="$(PluginDistDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="[NpsVolumeControl] 插件已打包到: $(PluginDistDir)" />
+  </Target>
+
+  <!--
+    安装目标：把插件 dll 拷进宿主安装目录的 plugins（本机为 D:\NotchPeninsula\plugins）。
+    宿主未安装时静默跳过（Condition 不成立即整体跳过，不报错）。
+  -->
+  <Target Name="InstallToHostPlugins" AfterTargets="PackPlugin" Condition="Exists('D:\NotchPeninsula\plugins')">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll"
+          DestinationFolder="D:\NotchPeninsula\plugins"
+          SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="[NpsVolumeControl] 已安装到宿主插件目录: D:\NotchPeninsula\plugins" />
+  </Target>
+
+</Project>
